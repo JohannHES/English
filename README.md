@@ -80,6 +80,9 @@ npm run dev
    - `DATABASE_URL` → your production database URL (Vercel Postgres, Neon, Supabase, etc.)
    - `NEXTAUTH_URL` → `https://<your-project>.vercel.app`
    - `NEXTAUTH_SECRET` → a strong random string
+
+> Note: Vercel cannot use SQLite in production. Do not deploy with `file:./dev.db`.
+
 4. Set the Build Command to:
 
 ```bash

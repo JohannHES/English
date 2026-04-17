@@ -4,6 +4,17 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import prisma from './prisma';
 
+const nextAuthUrl =
+  process.env.NEXTAUTH_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
+process.env.NEXTAUTH_URL = nextAuthUrl;
+
+const nextAuthSecret = process.env.NEXTAUTH_SECRET;
+const isVercelProduction = process.env.VERCEL === '1' && process.env.NODE_ENV === 'production';
+if (!nextAuthSecret && isVercelProduction) {
+  throw new Error('NEXTAUTH_SECRET is required in production on Vercel. Set it in your environment variables.');
+}
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   session: {
@@ -56,5 +67,5 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: nextAuthSecret || 'dev-secret',
 };
