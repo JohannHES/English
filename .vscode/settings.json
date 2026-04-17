@@ -3,6 +3,7 @@
         "/^cd \"c:\\\\Users\\\\sharg\\\\source\\\\repos\\\\English lessons\\\\English\" ; \\$env:DATABASE_URL = \"file:\\./dev\\.db\" ; node --loader ts-node/esm prisma/seed\\.ts$/": {
             "approve": true,
             "matchCommandLine": true
-        }
+        },
+        "npx vercel": true
     }
 }
