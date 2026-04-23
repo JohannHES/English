@@ -66,60 +66,65 @@ function isYesterday(date: Date) {
 }
 
 export async function POST(request: Request, { params }: { params: { exerciseId: string } }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-  }
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
 
-  const body = await request.json();
-  const exercise = await prisma.exercise.findUnique({ where: { id: params.exerciseId } });
-  if (!exercise) {
-    return NextResponse.json({ error: 'Exercise not found.' }, { status: 404 });
-  }
+    const body = await request.json();
+    const exercise = await prisma.exercise.findUnique({ where: { id: params.exerciseId } });
+    if (!exercise) {
+      return NextResponse.json({ error: 'Exercise not found.' }, { status: 404 });
+    }
 
-  const evaluation = evaluateExercise(exercise, body.answer || {});
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } });
-  if (!user) {
-    return NextResponse.json({ error: 'User not found.' }, { status: 404 });
-  }
+    const evaluation = evaluateExercise(exercise, body.answer || {});
+    const user = await prisma.user.findUnique({ where: { id: session.user.id } });
+    if (!user) {
+      return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+    }
 
-  const lastSubmission = await prisma.submission.findFirst({
-    where: { userId: user.id },
-    orderBy: { createdAt: 'desc' },
-  });
+    const lastSubmission = await prisma.submission.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+    });
 
-  let streak = user.streak;
-  if (!lastSubmission || !isSameDay(lastSubmission.createdAt, new Date())) {
-    streak = isYesterday(lastSubmission?.createdAt ?? new Date(0)) ? user.streak + 1 : 1;
-  }
+    let streak = user.streak;
+    if (!lastSubmission || !isSameDay(lastSubmission.createdAt, new Date())) {
+      streak = isYesterday(lastSubmission?.createdAt ?? new Date(0)) ? user.streak + 1 : 1;
+    }
 
-  const newXp = user.xp + evaluation.earned;
-  const level = Math.max(1, Math.floor(newXp / 200) + 1);
+    const newXp = user.xp + evaluation.earned;
+    const level = Math.max(1, Math.floor(newXp / 200) + 1);
 
-  await prisma.submission.create({
-    data: {
-      userId: user.id,
-      exerciseId: exercise.id,
-      answer: JSON.stringify(body.answer || {}),
+    await prisma.submission.create({
+      data: {
+        userId: user.id,
+        exerciseId: exercise.id,
+        answer: JSON.stringify(body.answer || {}),
+        score: evaluation.score,
+      },
+    });
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        xp: newXp,
+        streak,
+        level,
+      },
+    });
+
+    return NextResponse.json({
       score: evaluation.score,
-    },
-  });
-
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
       xp: newXp,
+      earned: evaluation.earned,
       streak,
       level,
-    },
-  });
-
-  return NextResponse.json({
-    score: evaluation.score,
-    xp: newXp,
-    earned: evaluation.earned,
-    streak,
-    level,
-    feedback: evaluation.feedback,
-  });
+      feedback: evaluation.feedback,
+    });
+  } catch (error) {
+    console.error('Submission error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
 }
